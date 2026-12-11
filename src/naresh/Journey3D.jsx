@@ -1,0 +1,825 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { JOURNEY_ROOMS, JOURNEY_INTRO } from './journeyData';
+
+const ROOM_SPAN = 16;
+const TOTAL_DISTANCE = ROOM_SPAN * (JOURNEY_ROOMS.length - 1);
+
+function paintPlaqueTexture({ step, year, title, accentColor, textColor, plaqueBg }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = 240;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = plaqueBg || 'rgba(255, 255, 255, 0.94)';
+  ctx.beginPath();
+  ctx.roundRect(12, 12, 936, 216, 24);
+  ctx.fill();
+
+  ctx.fillStyle = accentColor || '#FF923E';
+  ctx.beginPath();
+  ctx.roundRect(38, 44, 10, 152, 5);
+  ctx.fill();
+
+  ctx.font = '700 32px Poppins, Arial, sans-serif';
+  ctx.fillStyle = accentColor || '#FF923E';
+  ctx.fillText(`CHAPTER ${step}  •  ${year}`, 72, 76);
+
+  ctx.font = '600 40px Poppins, Arial, sans-serif';
+  ctx.fillStyle = textColor || '#091434';
+  const words = (title || '').split(/\s+/);
+  const lines = [];
+  for (const w of words) {
+    if (!lines.length || `${lines[lines.length - 1]} ${w}`.length > 34) {
+      lines.push(w);
+    } else {
+      lines[lines.length - 1] += ` ${w}`;
+    }
+  }
+  lines.slice(0, 2).forEach((line, i) => {
+    ctx.fillText(line, 72, 134 + i * 52);
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function paintArchBannerTexture(room) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = room.plaqueBg || 'rgba(255, 255, 255, 0.92)';
+  ctx.beginPath();
+  ctx.roundRect(40, 20, 944, 140, 70);
+  ctx.fill();
+
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = room.accentColor || '#FF923E';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 42px Poppins, Arial, sans-serif';
+  ctx.fillStyle = room.textColor || '#091434';
+  ctx.fillText(`${room.step}  •  ${room.badge.toUpperCase()}  (${room.year})`, 512, 92);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export default function Journey3D() {
+  const trackRef = useRef(null);
+  const stickyRef = useRef(null);
+  const canvasRef = useRef(null);
+  const bottomHudRef = useRef(null);
+  const activeRoomIdxRef = useRef(0);
+
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [webglFailed, setWebglFailed] = useState(false);
+
+  useEffect(() => {
+    const trackEl = trackRef.current;
+    const stickyEl = stickyRef.current;
+    const canvasEl = canvasRef.current;
+    if (!trackEl || !stickyEl || !canvasEl) return;
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas: canvasEl,
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglFailed(true);
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(stickyEl.clientWidth || 1000, stickyEl.clientHeight || 560, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(JOURNEY_ROOMS[0].wallColor);
+    scene.fog = new THREE.Fog(JOURNEY_ROOMS[0].wallColor, 18, 44);
+
+    const camera = new THREE.PerspectiveCamera(
+      46,
+      (stickyEl.clientWidth || 1000) / (stickyEl.clientHeight || 560),
+      0.1,
+      90
+    );
+
+    // Bright daylight gallery lighting
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#cbd5e1', 1.25);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fff8eb', 1.45);
+    dirLight.position.set(5, 11, 8);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 45;
+    dirLight.shadow.camera.left = -10;
+    dirLight.shadow.camera.right = 10;
+    dirLight.shadow.camera.top = 10;
+    dirLight.shadow.camera.bottom = -10;
+    scene.add(dirLight);
+
+    const roomLight = new THREE.PointLight('#FF923E', 1.6, 22, 1.4);
+    scene.add(roomLight);
+
+    const textureLoader = new THREE.TextureLoader();
+    const disposables = [];
+
+    // Shared corridor geometries
+    const floorGeo = new THREE.PlaneGeometry(11.4, ROOM_SPAN);
+    const runnerGeo = new THREE.PlaneGeometry(2.7, ROOM_SPAN);
+    const runnerTrimGeo = new THREE.PlaneGeometry(0.11, ROOM_SPAN);
+    const sideWallGeo = new THREE.PlaneGeometry(ROOM_SPAN, 6.8);
+    const baseboardGeo = new THREE.BoxGeometry(0.14, 0.28, ROOM_SPAN);
+    const pillarGeo = new THREE.BoxGeometry(0.95, 6.8, 0.95);
+    const lintelGeo = new THREE.BoxGeometry(10.8, 1.4, 0.95);
+    const archStripGeo = new THREE.BoxGeometry(0.12, 5.4, 1.02);
+    const bannerGeo = new THREE.PlaneGeometry(5.6, 0.98);
+    const frameOuterGeo = new THREE.BoxGeometry(3.08, 2.04, 0.14);
+    const frameMatGeo = new THREE.PlaneGeometry(2.78, 1.74);
+    const photoPlaneGeo = new THREE.PlaneGeometry(2.68, 1.64);
+    const plaqueGeo = new THREE.PlaneGeometry(2.98, 0.74);
+
+    disposables.push(
+      floorGeo,
+      runnerGeo,
+      runnerTrimGeo,
+      sideWallGeo,
+      baseboardGeo,
+      pillarGeo,
+      lintelGeo,
+      archStripGeo,
+      bannerGeo,
+      frameOuterGeo,
+      frameMatGeo,
+      photoPlaneGeo,
+      plaqueGeo
+    );
+
+    const frameOuterMat = new THREE.MeshStandardMaterial({
+      color: '#091434',
+      roughness: 0.4,
+      metalness: 0.2,
+    });
+    const frameInnerMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.75,
+    });
+    disposables.push(frameOuterMat, frameInnerMat);
+
+    const buildFramedWallDisplay = (room, frameData, sideSign, zOffset) => {
+      const displayGroup = new THREE.Group();
+      const wallX = sideSign * 3.72;
+      displayGroup.position.set(wallX, 2.5, zOffset);
+      displayGroup.rotation.y = sideSign === -1 ? Math.PI / 2 - 0.30 : -Math.PI / 2 + 0.30;
+
+      const outerFrame = new THREE.Mesh(frameOuterGeo, frameOuterMat);
+      outerFrame.castShadow = true;
+      displayGroup.add(outerFrame);
+
+      const whiteMat = new THREE.Mesh(frameMatGeo, frameInnerMat);
+      whiteMat.position.z = 0.075;
+      displayGroup.add(whiteMat);
+
+      const photoMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      disposables.push(photoMat);
+      const photoMesh = new THREE.Mesh(photoPlaneGeo, photoMat);
+      photoMesh.position.z = 0.082;
+      displayGroup.add(photoMesh);
+
+      textureLoader.load(
+        frameData.image,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          // Fit full image inside gallery mat without cropping portraits, badges, or certificates
+          const imgW = tex.image?.width || 1;
+          const imgH = tex.image?.height || 1;
+          const imgAspect = imgW / imgH;
+          const maxW = 2.68;
+          const maxH = 1.64;
+          const frameAspect = maxW / maxH;
+          if (imgAspect < frameAspect) {
+            const fitW = maxH * imgAspect;
+            photoMesh.scale.set(fitW / maxW, 1, 1);
+          } else {
+            const fitH = maxW / imgAspect;
+            photoMesh.scale.set(1, fitH / maxH, 1);
+          }
+          photoMat.map = tex;
+          photoMat.needsUpdate = true;
+          disposables.push(tex);
+        },
+        undefined,
+        () => {}
+      );
+
+      const plaqueTex = paintPlaqueTexture({
+        step: room.step,
+        year: room.year,
+        title: frameData.caption,
+        accentColor: room.accentColor,
+        textColor: room.textColor,
+        plaqueBg: room.plaqueBg,
+      });
+      if (plaqueTex) {
+        const plaqueMat = new THREE.MeshBasicMaterial({
+          map: plaqueTex,
+          transparent: true,
+        });
+        disposables.push(plaqueTex, plaqueMat);
+        const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
+        plaqueMesh.position.set(0, -1.52, 0.08);
+        displayGroup.add(plaqueMesh);
+      }
+
+      return displayGroup;
+    };
+
+    // Build all 5 sequential corridor rooms
+    JOURNEY_ROOMS.forEach((room, idx) => {
+      const roomZ = -idx * ROOM_SPAN;
+      const roomGroup = new THREE.Group();
+      roomGroup.position.set(0, 0, roomZ);
+      scene.add(roomGroup);
+
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: room.floorColor,
+        roughness: 0.88,
+        metalness: 0.05,
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.set(0, 0, -2);
+      floorMesh.receiveShadow = true;
+      roomGroup.add(floorMesh);
+
+      const runnerMat = new THREE.MeshStandardMaterial({
+        color: room.wallColor,
+        roughness: 0.92,
+      });
+      const runner = new THREE.Mesh(runnerGeo, runnerMat);
+      runner.rotation.x = -Math.PI / 2;
+      runner.position.set(0, 0.012, -2);
+      runner.receiveShadow = true;
+      roomGroup.add(runner);
+
+      const trimMat = new THREE.MeshBasicMaterial({ color: room.accentColor });
+      for (const sx of [-1.38, 1.38]) {
+        const trim = new THREE.Mesh(runnerTrimGeo, trimMat);
+        trim.rotation.x = -Math.PI / 2;
+        trim.position.set(sx, 0.016, -2);
+        roomGroup.add(trim);
+      }
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: room.wallColor,
+        roughness: 0.85,
+        metalness: 0.04,
+      });
+      const leftWall = new THREE.Mesh(sideWallGeo, wallMat);
+      leftWall.position.set(-4.05, 3.4, -2);
+      leftWall.rotation.y = Math.PI / 2;
+      leftWall.receiveShadow = true;
+      roomGroup.add(leftWall);
+
+      const rightWall = new THREE.Mesh(sideWallGeo, wallMat);
+      rightWall.position.set(4.05, 3.4, -2);
+      rightWall.rotation.y = -Math.PI / 2;
+      rightWall.receiveShadow = true;
+      roomGroup.add(rightWall);
+
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: room.runnerColor,
+        roughness: 0.65,
+      });
+      for (const sx of [-3.98, 3.98]) {
+        const base = new THREE.Mesh(baseboardGeo, baseMat);
+        base.position.set(sx, 0.14, -2);
+        roomGroup.add(base);
+      }
+
+      const portalZ = -ROOM_SPAN / 2 - 2;
+      for (const px of [-3.55, 3.55]) {
+        const pillar = new THREE.Mesh(pillarGeo, wallMat);
+        pillar.position.set(px, 3.4, portalZ);
+        pillar.castShadow = true;
+        roomGroup.add(pillar);
+
+        const glow = new THREE.Mesh(archStripGeo, trimMat);
+        glow.position.set(px > 0 ? px - 0.24 : px + 0.24, 2.7, portalZ + 0.05);
+        roomGroup.add(glow);
+      }
+
+      const lintel = new THREE.Mesh(lintelGeo, wallMat);
+      lintel.position.set(0, 6.1, portalZ);
+      roomGroup.add(lintel);
+
+      const bannerTex = paintArchBannerTexture(room);
+      if (bannerTex) {
+        const bannerMat = new THREE.MeshBasicMaterial({
+          map: bannerTex,
+          transparent: true,
+        });
+        const banner = new THREE.Mesh(bannerGeo, bannerMat);
+        banner.position.set(0, 4.85, portalZ + 0.35);
+        roomGroup.add(banner);
+        disposables.push(bannerTex, bannerMat);
+      }
+
+      roomGroup.add(buildFramedWallDisplay(room, room.leftFrame, -1, -4.2));
+      roomGroup.add(buildFramedWallDisplay(room, room.rightFrame, 1, -5.6));
+
+      disposables.push(floorMat, runnerMat, trimMat, wallMat, baseMat);
+    });
+
+    // End wall closing off Room 5 gracefully
+    const endWallMat = new THREE.MeshStandardMaterial({
+      color: JOURNEY_ROOMS[JOURNEY_ROOMS.length - 1].wallColor,
+      roughness: 0.85,
+    });
+    const endWall = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 6.8), endWallMat);
+    endWall.position.set(0, 3.4, -TOTAL_DISTANCE - 9.8);
+    scene.add(endWall);
+    disposables.push(endWall.geometry, endWallMat);
+
+    // Subtle glowing floor landing ring where character steps from the Lab (zero vertical curtain)
+    const entryPadGeo = new THREE.RingGeometry(0.62, 0.92, 36);
+    const entryPadMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const entryPad = new THREE.Mesh(entryPadGeo, entryPadMat);
+    entryPad.rotation.x = -Math.PI / 2;
+    entryPad.position.set(0, 0.024, 0);
+    scene.add(entryPad);
+    disposables.push(entryPadGeo, entryPadMat);
+
+    // 3D Boy Character (/models/character/model.glb) — solid right from entry
+    const boyRoot = new THREE.Group();
+    boyRoot.position.set(0, 0, 0);
+    scene.add(boyRoot);
+
+    const shadowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 24),
+      new THREE.MeshBasicMaterial({
+        color: '#091434',
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.set(0, 0.022, 0);
+    boyRoot.add(shadowDisc);
+    disposables.push(shadowDisc.geometry, shadowDisc.material);
+
+    let disposed = false;
+    const bones = {
+      hips: null,
+      spine: null,
+      head: null,
+      leftUpLeg: null,
+      leftLeg: null,
+      leftFoot: null,
+      rightUpLeg: null,
+      rightLeg: null,
+      rightFoot: null,
+      leftArm: null,
+      leftForeArm: null,
+      leftHand: null,
+      rightArm: null,
+      rightForeArm: null,
+      rightHand: null,
+    };
+    const baseQuat = {};
+    const boneAxes = {};
+    const tmpParentWorldQuat = new THREE.Quaternion();
+    const tmpDeltaQuat = new THREE.Quaternion();
+
+    const loadTex = (url, flipY = true) => {
+      const tex = textureLoader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = flipY;
+      disposables.push(tex);
+      return tex;
+    };
+
+    const shirtMat = new THREE.MeshMatcapMaterial({ matcap: loadTex('/textures/matcaps/shirt.jpg') });
+    const skinMat = new THREE.MeshMatcapMaterial({ matcap: loadTex('/textures/matcaps/skin.jpg') });
+    const pantsMat = new THREE.MeshMatcapMaterial({ matcap: loadTex('/textures/matcaps/pants.jpg') });
+    const whiteMat = new THREE.MeshMatcapMaterial({ matcap: loadTex('/textures/matcaps/white.jpg') });
+    const headMat = new THREE.MeshBasicMaterial({
+      map: loadTex('/models/character/head-baked.jpg', false),
+    });
+
+    const faceTexDefault = loadTex('/models/character/faces/smile/0.png', true);
+    const faceTexBlink = loadTex('/models/character/faces/blink-1.png', true);
+    const faceTexHappy = loadTex('/models/character/faces/smile/2.png', true);
+    const faceMat = new THREE.MeshBasicMaterial({
+      map: faceTexDefault,
+      transparent: true,
+      alphaTest: 0.04,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    disposables.push(shirtMat, skinMat, pantsMat, whiteMat, headMat, faceMat);
+
+    const meshMaterialMap = {
+      'arm-right': skinMat,
+      'arm-left': skinMat,
+      'leg-right': skinMat,
+      'leg-left': skinMat,
+      throat: skinMat,
+      'shoe-right': shirtMat,
+      'shoe-left': shirtMat,
+      'pants-bottom-right': shirtMat,
+      'pants-bottom-left': shirtMat,
+      chest: shirtMat,
+      'shoulder-right': shirtMat,
+      'shoulder-left': shirtMat,
+      'shoe-white-right': whiteMat,
+      'shoe-white-left': whiteMat,
+      'sock-right': whiteMat,
+      'sock-left': whiteMat,
+      'pants-right': pantsMat,
+      'pants-left': pantsMat,
+      head: headMat,
+      face: faceMat,
+    };
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      '/models/character/model.glb',
+      (gltf) => {
+        if (disposed) return;
+        const model = gltf.scene;
+        // Face forward into the corridor (-Z) so the camera views the boy from behind as he walks
+        model.rotation.y = 0;
+
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = false;
+            child.frustumCulled = false;
+            if (child.name === 'face') {
+              child.renderOrder = 5;
+            }
+            if (meshMaterialMap[child.name]) {
+              child.material = meshMaterialMap[child.name];
+            }
+          }
+
+          if (child.name === 'hipsBone') bones.hips = child;
+          else if (child.name === 'spineBone') bones.spine = child;
+          else if (child.name === 'headBone') bones.head = child;
+          else if (child.name === 'leftUpLegBone') bones.leftUpLeg = child;
+          else if (child.name === 'leftLegBone') bones.leftLeg = child;
+          else if (child.name === 'leftFootBone') bones.leftFoot = child;
+          else if (child.name === 'rightUpLegBone') bones.rightUpLeg = child;
+          else if (child.name === 'rightLegBone') bones.rightLeg = child;
+          else if (child.name === 'rightFootBone') bones.rightFoot = child;
+          else if (child.name === 'leftArmBone') bones.leftArm = child;
+          else if (child.name === 'leftForeArmBone') bones.leftForeArm = child;
+          else if (child.name === 'leftHandBone') bones.leftHand = child;
+          else if (child.name === 'rightarmBone') bones.rightArm = child;
+          else if (child.name === 'rightForearmBone') bones.rightForeArm = child;
+          else if (child.name === 'rightHandBone') bones.rightHand = child;
+        });
+
+        boyRoot.add(model);
+        boyRoot.updateMatrixWorld(true);
+
+        const alignLimb = (bone, childBone, targetWorld) => {
+          if (!bone || !childBone || !bone.parent) return;
+          const p0 = new THREE.Vector3();
+          const p1 = new THREE.Vector3();
+          bone.getWorldPosition(p0);
+          childBone.getWorldPosition(p1);
+          const dirWorld = p1.sub(p0).normalize();
+          bone.parent.getWorldQuaternion(tmpParentWorldQuat);
+          const invParent = tmpParentWorldQuat.clone().invert();
+          const dirLocal = dirWorld.applyQuaternion(invParent).normalize();
+          const targetLocal = targetWorld.clone().applyQuaternion(invParent).normalize();
+          const alignQuat = new THREE.Quaternion().setFromUnitVectors(dirLocal, targetLocal);
+          bone.quaternion.premultiply(alignQuat);
+          bone.updateMatrixWorld(true);
+        };
+
+        alignLimb(bones.leftUpLeg, bones.leftLeg, new THREE.Vector3(-0.03, -1, 0).normalize());
+        alignLimb(bones.rightUpLeg, bones.rightLeg, new THREE.Vector3(0.03, -1, 0).normalize());
+        alignLimb(bones.leftLeg, bones.leftFoot, new THREE.Vector3(0, -1, 0));
+        alignLimb(bones.rightLeg, bones.rightFoot, new THREE.Vector3(0, -1, 0));
+
+        const relaxArm = (armBone, foreArmBone, handBone) => {
+          if (!armBone || !foreArmBone) return;
+          const pArm = new THREE.Vector3();
+          armBone.getWorldPosition(pArm);
+          const sideSign = pArm.x >= 0 ? 1 : -1;
+          // Straighten upper arm cleanly down beside torso
+          alignLimb(
+            armBone,
+            foreArmBone,
+            new THREE.Vector3(sideSign * 0.08, -0.995, 0.01).normalize()
+          );
+          // Also straighten forearm -> hand so elbows never stay bent in the wave pose
+          if (handBone) {
+            alignLimb(
+              foreArmBone,
+              handBone,
+              new THREE.Vector3(sideSign * 0.03, -0.998, -0.04).normalize()
+            );
+          }
+        };
+        relaxArm(bones.leftArm, bones.leftForeArm, bones.leftHand);
+        relaxArm(bones.rightArm, bones.rightForeArm, bones.rightHand);
+
+        if (bones.head && bones.head.parent) {
+          bones.head.parent.getWorldQuaternion(tmpParentWorldQuat);
+          const invParent = tmpParentWorldQuat.clone().invert();
+          const headPitchAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(invParent).normalize();
+          bones.head.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(headPitchAxis, 0.52));
+          bones.head.updateMatrixWorld(true);
+        }
+
+        model.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const rawHeight = Math.max(0.01, rawBox.max.y - rawBox.min.y);
+        const fitScale = 2.1 / rawHeight;
+        model.scale.setScalar(fitScale);
+        model.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        model.position.y -= scaledBox.min.y;
+        model.updateMatrixWorld(true);
+
+        Object.entries(bones).forEach(([key, bone]) => {
+          if (!bone || !bone.parent) return;
+          baseQuat[key] = bone.quaternion.clone();
+          bone.parent.getWorldQuaternion(tmpParentWorldQuat);
+          tmpParentWorldQuat.invert();
+          const pitchAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(tmpParentWorldQuat).normalize();
+          const yawAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(tmpParentWorldQuat).normalize();
+          boneAxes[key] = { pitch: pitchAxis, yaw: yawAxis };
+        });
+      },
+      undefined,
+      () => {
+        if (!disposed) setWebglFailed(true);
+      }
+    );
+
+    const handleResize = () => {
+      if (!stickyEl || disposed) return;
+      const w = stickyEl.clientWidth || 1000;
+      const h = stickyEl.clientHeight || 560;
+      const aspect = w / Math.max(1, h);
+      camera.aspect = aspect;
+      camera.fov = aspect < 0.85 ? 64 : aspect < 1.38 ? 55 : 48;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    };
+    window.addEventListener('resize', handleResize);
+    const syncScrollTimer = setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 180);
+
+    let rafId = 0;
+    const clock = new THREE.Clock();
+    let smoothProgress = 0;
+    let prevProgress = 0;
+    let walkPhase = 0;
+    let walkIntensity = 0;
+    let currentFaceMode = 'default';
+
+    const cA = new THREE.Color();
+    const cB = new THREE.Color();
+    const roomColors = JOURNEY_ROOMS.map((r) => new THREE.Color(r.wallColor));
+    const accentColors = JOURNEY_ROOMS.map((r) => new THREE.Color(r.accentColor));
+
+    const animate = () => {
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+
+      const trackRect = trackEl.getBoundingClientRect();
+      const stageH = stickyEl.clientHeight || vh;
+      const maxShift = Math.max(1, trackRect.height - stageH);
+      const shift = Math.min(maxShift, Math.max(0, -trackRect.top));
+
+      stickyEl.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`;
+
+      if (bottomHudRef.current) {
+        const extraBottom = trackRect.top > 0 ? Math.min(220, trackRect.top + 10) : 0;
+        bottomHudRef.current.style.bottom = `${16 + extraBottom}px`;
+      }
+
+      const rawProgress = shift / maxShift;
+
+      const smooth = 1 - Math.exp(-8.5 * dt);
+      prevProgress = smoothProgress;
+      smoothProgress += (rawProgress - smoothProgress) * smooth;
+
+      const roomFloat = smoothProgress * (JOURNEY_ROOMS.length - 1);
+      const nextRoomIdx = Math.min(
+        JOURNEY_ROOMS.length - 1,
+        Math.max(0, Math.round(roomFloat))
+      );
+      if (nextRoomIdx !== activeRoomIdxRef.current) {
+        activeRoomIdxRef.current = nextRoomIdx;
+        setActiveIdx(nextRoomIdx);
+      }
+
+      if (trackRect.bottom < -120 || trackRect.top > vh + 120) {
+        return;
+      }
+
+      const i0 = Math.min(JOURNEY_ROOMS.length - 1, Math.floor(roomFloat));
+      const i1 = Math.min(JOURNEY_ROOMS.length - 1, i0 + 1);
+      const alpha = roomFloat - i0;
+
+      cA.copy(roomColors[i0]).lerp(roomColors[i1], alpha);
+      scene.background.copy(cA);
+      scene.fog.color.copy(cA);
+
+      cB.copy(accentColors[i0]).lerp(accentColors[i1], alpha);
+      roomLight.color.copy(cB);
+
+      // Gentle Lab landing pad at floor level only (no tall blue curtain blocking view)
+      const isNarrow = vw < 680;
+      const labDropX = isNarrow ? 0 : 1.15;
+      entryPad.position.x = labDropX;
+      const emergeT = Math.min(1, smoothProgress / 0.06);
+      const easeEmerge = emergeT * emergeT * (3 - 2 * emergeT);
+      const emergeDropY = (1 - easeEmerge) * 0.32;
+      const boyX = labDropX * (1 - easeEmerge);
+
+      entryPadMat.opacity = Math.max(0, (1 - smoothProgress * 12) * 0.45);
+      entryPad.visible = smoothProgress < 0.09;
+
+      // Natural blinking & happy smile transitions
+      const blinkCycle = t % 3.6;
+      const desiredFace =
+        blinkCycle > 3.45
+          ? 'blink'
+          : activeRoomIdxRef.current === JOURNEY_ROOMS.length - 1
+            ? 'happy'
+            : 'default';
+      if (desiredFace !== currentFaceMode) {
+        currentFaceMode = desiredFace;
+        faceMat.map =
+          desiredFace === 'blink'
+            ? faceTexBlink
+            : desiredFace === 'happy'
+              ? faceTexHappy
+              : faceTexDefault;
+        faceMat.needsUpdate = true;
+      }
+
+      // Move solid boy forward smoothly down the corridor
+      const boyZ = -smoothProgress * TOTAL_DISTANCE;
+      const velocity = (smoothProgress - prevProgress) / Math.max(0.001, dt);
+      const targetWalk = Math.min(1, Math.abs(velocity) * 7.5);
+      walkIntensity += (targetWalk - walkIntensity) * (1 - Math.exp(-10 * dt));
+
+      if (walkIntensity > 0.02) {
+        walkPhase += dt * (5.5 + walkIntensity * 7.0) * (velocity >= -0.0005 ? 1 : -1);
+      }
+
+      const stride = Math.sin(walkPhase) * walkIntensity;
+      const kneeBend = Math.max(0, -Math.cos(walkPhase)) * walkIntensity;
+      const oppKneeBend = Math.max(0, Math.cos(walkPhase)) * walkIntensity;
+
+      boyRoot.position.set(boyX, emergeDropY + Math.abs(stride) * 0.05 + Math.sin(t * 2.2) * 0.012, boyZ);
+      shadowDisc.position.y = 0.022 - emergeDropY;
+      shadowDisc.scale.setScalar((1 - Math.abs(stride) * 0.1) * (0.75 + 0.25 * easeEmerge));
+      boyRoot.rotation.y = (1 - easeEmerge) * -0.22 + Math.sin(smoothProgress * Math.PI * 4) * 0.14;
+
+      const applyBoneOffset = (key, axisType, angle) => {
+        const bone = bones[key];
+        const axes = boneAxes[key];
+        const rest = baseQuat[key];
+        if (!bone || !axes || !rest) return;
+        bone.quaternion.copy(rest);
+        if (Math.abs(angle) > 0.0001) {
+          tmpDeltaQuat.setFromAxisAngle(axes[axisType], angle);
+          bone.quaternion.premultiply(tmpDeltaQuat);
+        }
+      };
+
+      applyBoneOffset('leftUpLeg', 'pitch', stride * 0.34);
+      applyBoneOffset('rightUpLeg', 'pitch', -stride * 0.34);
+      applyBoneOffset('leftLeg', 'pitch', -kneeBend * 0.32);
+      applyBoneOffset('rightLeg', 'pitch', -oppKneeBend * 0.32);
+      applyBoneOffset('leftArm', 'pitch', -stride * 0.25);
+      applyBoneOffset('rightArm', 'pitch', stride * 0.25);
+      applyBoneOffset('head', 'yaw', Math.sin(smoothProgress * Math.PI * 6) * 0.15);
+
+      const aspect = (stickyEl.clientWidth || vw) / Math.max(1, stickyEl.clientHeight || vh);
+      const camX = aspect < 1.25 ? 0.08 : 0.24 + Math.sin(smoothProgress * Math.PI * 2) * 0.16;
+      const camY = aspect < 1.0 ? 2.35 : 2.15;
+      const camZ = boyZ + (aspect < 0.85 ? 8.6 : aspect < 1.38 ? 7.5 : 6.9);
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(0, 1.1, boyZ - 5.2);
+
+      dirLight.position.set(camX + 3, 9, boyZ + 6);
+      dirLight.target.position.set(0, 1.5, boyZ - 2);
+      roomLight.position.set(0, 4.3, boyZ - 2.5);
+
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      disposed = true;
+      clearTimeout(syncScrollTimer);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+      disposables.forEach((d) => d?.dispose?.());
+      renderer.dispose();
+    };
+  }, []);
+
+  const currentRoom = JOURNEY_ROOMS[activeIdx] || JOURNEY_ROOMS[0];
+
+  return (
+    <div className="nk-journey-section" id="nk-journey">
+      {webglFailed ? (
+        <div className="nk-journey-fallback-grid">
+          {JOURNEY_ROOMS.map((room) => (
+            <article key={room.id} className="nk-journey-fallback-card">
+              <div className="nk-journey-fallback-imgs">
+                <img src={room.leftFrame.image} alt={room.leftFrame.caption} loading="lazy" />
+                <img src={room.rightFrame.image} alt={room.rightFrame.caption} loading="lazy" />
+              </div>
+              <span className="nk-journey-pill">
+                {room.step} • {room.year}
+              </span>
+              <h3>{room.title}</h3>
+              <p className="nk-journey-sub">{room.subtitle}</p>
+              <p className="nk-journey-desc">{room.description}</p>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div ref={trackRef} className="nk-journey-track">
+          <div ref={stickyRef} className="nk-journey-sticky-stage">
+            <canvas ref={canvasRef} className="nk-journey-canvas" />
+
+            {/* Bottom HUD Card: Includes Chapter Tag + Tagline + Details + Philosophy */}
+            <div ref={bottomHudRef} className="nk-journey-hud-bottom">
+              <div className="nk-journey-card-meta">
+                <span className="nk-journey-badge">
+                  {currentRoom.step} / 0{JOURNEY_ROOMS.length} • {currentRoom.badge} • {currentRoom.year}
+                </span>
+                <span className="nk-journey-scroll-cue">
+                  {activeIdx < JOURNEY_ROOMS.length - 1
+                    ? 'Scroll to walk forward →'
+                    : 'Keep scrolling for Skills ↓'}
+                </span>
+              </div>
+              <p className="nk-journey-tagline-inline">{JOURNEY_INTRO.tagline}</p>
+              <h3 className="nk-journey-card-title">{currentRoom.title}</h3>
+              <p className="nk-journey-card-subtitle">{currentRoom.subtitle}</p>
+              <p className="nk-journey-card-desc">{currentRoom.description}</p>
+              {currentRoom.philosophy && (
+                <blockquote className="nk-journey-philosophy">
+                  <strong>{JOURNEY_INTRO.philosophyTitle}:</strong> {currentRoom.philosophy}
+                </blockquote>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

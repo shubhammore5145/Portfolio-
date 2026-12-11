@@ -4,10 +4,10 @@ import {
 } from 'react-icons/fa';
 import {
   SiCplusplus, SiExpress, SiMysql, SiFirebase, SiNetlify,
-  SiVercel, SiMongodb, SiPostman, SiPhp, SiArduino
+  SiVercel, SiMongodb, SiPostman, SiSupabase, SiJira
 } from 'react-icons/si';
 import { VscVscode } from 'react-icons/vsc';
-import { HiChartBar, HiLightBulb, HiColorSwatch, HiPuzzle } from 'react-icons/hi';
+import { HiChartBar, HiColorSwatch } from 'react-icons/hi';
 import { BiBrain } from 'react-icons/bi';
 import { MdOutlineSensors } from 'react-icons/md';
 
@@ -124,8 +124,7 @@ export const techCategories = [
       { name: "Java", icon: FaJava, color: "#f89820", description: "OOP, JDBC & Enterprise Systems" },
       { name: "Python", icon: FaPython, color: "#3776ab", description: "Automation & Data Analytics" },
       { name: "C++", icon: SiCplusplus, color: "#00599c", description: "DSA & Low-Level Logic" },
-      { name: "JavaScript", icon: FaJs, color: "#f7df1e", description: "ES6+, Async & Full-Stack Apps" },
-      { name: "PHP", icon: SiPhp, color: "#777bb4", description: "Backend & Web Scripting" }
+      { name: "JavaScript", icon: FaJs, color: "#f7df1e", description: "ES6+, Async & Full-Stack Apps" }
     ]
   },
   {
@@ -146,26 +145,8 @@ export const techCategories = [
     skills: [
       { name: "MySQL", icon: SiMysql, color: "#4479a1", description: "Relational Schemas & Queries" },
       { name: "MongoDB", icon: SiMongodb, color: "#47a248", description: "NoSQL Scalable Document DB" },
-      { name: "Firebase Firestore", icon: SiFirebase, color: "#ffca28", description: "Realtime Cloud Database" }
-    ]
-  },
-  {
-    id: "ai-llm",
-    title: "AI & LLM Integration",
-    skills: [
-      { name: "OpenAI API", icon: BiBrain, color: "#10a37f", description: "LLM Integration & AI Models" },
-      { name: "Prompt Engineering", icon: HiLightBulb, color: "#f59e0b", description: "Optimized Context & Prompts" },
-      { name: "Resume & Skill Parsing", icon: BiBrain, color: "#8b5cf6", description: "Automated Skill-Gap Analysis" }
-    ]
-  },
-  {
-    id: "iot-embedded",
-    title: "IoT & Embedded",
-    skills: [
-      { name: "ESP32", icon: MdOutlineSensors, color: "#e11d48", description: "Microcontrollers & Telemetry" },
-      { name: "Arduino", icon: SiArduino, color: "#00979d", description: "Prototyping & C++ Firmware" },
-      { name: "GPIO Control", icon: MdOutlineSensors, color: "#06b6d4", description: "Hardware Pin Interfacing" },
-      { name: "Sensor Integration", icon: MdOutlineSensors, color: "#10b981", description: "GPS & Environmental Sensors" }
+      { name: "Firebase Firestore", icon: SiFirebase, color: "#ffca28", description: "Realtime Cloud Database" },
+      { name: "Supabase", icon: SiSupabase, color: "#3ecf8e", description: "PostgreSQL Backend & Realtime Auth" }
     ]
   },
   {
@@ -178,17 +159,8 @@ export const techCategories = [
       { name: "Postman", icon: SiPostman, color: "#ff6c37", description: "API Testing & Automation" },
       { name: "Vercel", icon: SiVercel, color: "#ffffff", description: "Serverless Cloud Hosting" },
       { name: "Netlify", icon: SiNetlify, color: "#00c7b7", description: "Fast Edge Web Deployment" },
-      { name: "XAMPP", icon: FaServer, color: "#fb7a24", description: "Local Apache & MySQL Stack" }
-    ]
-  },
-  {
-    id: "cs-fundamentals",
-    title: "Computer Science",
-    skills: [
-      { name: "OOP", icon: HiPuzzle, color: "#ec4899", description: "Modular Object-Oriented Design" },
-      { name: "DSA", icon: FaCode, color: "#8b5cf6", description: "Data Structures & Algorithms" },
-      { name: "System Design", icon: FaLaptopCode, color: "#3b82f6", description: "Scalable Architecture" },
-      { name: "Real-Time Systems", icon: MdOutlineSensors, color: "#10b981", description: "Low-Latency Event Sync" }
+      { name: "XAMPP", icon: FaServer, color: "#fb7a24", description: "Local Apache & MySQL Stack" },
+      { name: "Jira", icon: SiJira, color: "#0052cc", description: "Agile Project & Issue Tracking" }
     ]
   }
 ];
@@ -222,75 +194,9 @@ export const whatIDo = [
 // ============================================
 // 7. PROJECTS (Exact Highlights from Resume)
 // ============================================
-export const projectFilters = ["ALL", "WEB", "AI", "JAVA", "PYTHON", "IOT"];
-
-export const featuredProject = {
-  id: "ambulance-system",
-  title: "SmartAmbulance Traffic Management System",
-  subtitle: "Autonomous IoT & Automated Traffic-Light Preemption",
-  category: "IOT",
-  image: "/images/projects/lifelane.jpg", 
-  description: "Engineered an end-to-end real-time IoT solution for ambulance traffic management using ESP32 microcontrollers and automated traffic-light preemption.",
-  problem: "Emergency ambulances lose critical minutes caught in severe traffic bottlenecks at city junctions, severely impacting patient survival chances during transit.",
-  idea: "Automatically detect approaching emergency vehicles via GPS tracking and clear traffic signals in real time without requiring manual dispatcher intervention.",
-  technology: "ESP32 Microcontrollers, Firebase Cloud Database, Google Maps API, C++, Web Dashboard",
-  solution: "Engineered an autonomous architecture supporting multi-intersection corridor routing without manual dispatcher intervention, integrating GPS tracking with Firebase cloud database for real-time signal coordination.",
-  features: [
-    "Engineered an end-to-end real-time IoT solution for ambulance traffic management using ESP32 microcontrollers and automated traffic-light preemption.",
-    "Integrated GPS-based ambulance tracking with Firebase cloud database for real-time signal coordination.",
-    "Built a live web dashboard for traffic control centres with route visualization using Google Maps API.",
-    "Designed an autonomous architecture supporting multi-intersection corridor routing without manual dispatcher intervention."
-  ],
-  technologies: ["ESP32", "IoT", "Firebase", "C++", "Google Maps API", "Real-Time Systems"],
-  github: "https://github.com/shubhammore5145/LifeLane",
-  liveDemo: null,
-  isFeatured: true
-};
+export const projectFilters = ["ALL", "WEB", "AI", "JAVA"];
 
 export const projectsData = [
-  {
-    id: "ambulance-system",
-    title: "SmartAmbulance Traffic Management System",
-    subtitle: "Real-time IoT & Automated Traffic-Light Preemption",
-    category: "IOT",
-    image: "/images/projects/lifelane.jpg",
-    description: "Engineered an end-to-end real-time IoT solution for ambulance traffic management using ESP32 microcontrollers and automated traffic-light preemption.",
-    problem: "Ambulances lose vital minutes at congested traffic intersections, threatening critical patient survival.",
-    idea: "Automate traffic signal clearance based on real-time vehicle GPS proximity and edge ESP32 triggers.",
-    technology: "ESP32, Firebase Cloud DB, Google Maps API, C++, Web Dashboard",
-    solution: "Designed an autonomous architecture supporting multi-intersection corridor routing without manual dispatcher intervention.",
-    features: [
-      "Engineered an end-to-end real-time IoT solution for ambulance traffic management using ESP32 microcontrollers and automated traffic-light preemption.",
-      "Integrated GPS-based ambulance tracking with Firebase cloud database for real-time signal coordination.",
-      "Built a live web dashboard for traffic control centres with route visualization using Google Maps API.",
-      "Designed an autonomous architecture supporting multi-intersection corridor routing without manual dispatcher intervention."
-    ],
-    technologies: ["ESP32", "IoT", "Firebase", "C++", "Google Maps API", "Real-Time Systems"],
-    github: "https://github.com/shubhammore5145/LifeLane",
-    liveDemo: null,
-    isFeatured: true
-  },
-  {
-    id: "agro-nova",
-    title: "Agro Nova",
-    subtitle: "Crop Management, Weather Forecasting & Market Price Tracking",
-    category: "WEB",
-    image: "/images/projects/agro-nova.jpg",
-    description: "Developed a full-stack platform for crop management, real-time weather forecasting, and live market price tracking.",
-    problem: "Farmers lack unified access to localized weather alerts, scientific crop suitability advisories, and updated market prices.",
-    idea: "Provide a comprehensive agricultural platform combining meteorological APIs, soil parameters, and mandi market prices.",
-    technology: "React.js, Node.js, Express.js, MongoDB, REST APIs, Weather API",
-    solution: "Built a crop recommendation engine using soil type, rainfall, and temperature parameters with scalable farm-profile MongoDB schemas.",
-    features: [
-      "Developed a full-stack platform for crop management, real-time weather forecasting, and live market price tracking.",
-      "Built a crop recommendation engine using soil type, rainfall, and temperature parameters.",
-      "Implemented REST APIs for weather data aggregation and MongoDB schemas for scalable farm-profile management."
-    ],
-    technologies: ["React.js", "Node.js", "Express.js", "MongoDB", "REST APIs", "Weather API"],
-    github: "https://github.com/shubhammore5145/agro-nova",
-    liveDemo: null,
-    isFeatured: true
-  },
   {
     id: "ai-career-trackr",
     title: "AI Career Trackr",
@@ -311,27 +217,6 @@ export const projectsData = [
     github: "https://github.com/shubhammore5145/ai-career-trackr",
     liveDemo: "https://aicareertrackr.netlify.app/",
     isFeatured: true
-  },
-  {
-    id: "personal-finance",
-    title: "Personal Finance Manager",
-    subtitle: "Expense Tracking, Spending Categorization & Budget Alerts",
-    category: "PYTHON",
-    image: "/images/projects/personal-finance.jpg",
-    description: "Built a local finance management tool for expense tracking, spending categorization, trend visualization, CSV import/export, and budgeting alerts.",
-    problem: "Users require secure, offline-first personal financial management without compromising privacy or sharing bank credentials.",
-    idea: "Create a local Python analytics client that parses transaction statements, visualizes trends, and monitors thresholds.",
-    technology: "Python, Data Visualization, CSV Parser, Matplotlib, Tkinter",
-    solution: "Delivered a lightweight financial dashboard offering categorized expenditure breakdowns, interactive budgeting graphs, and alerts.",
-    features: [
-      "Built a local finance management tool for expense tracking, spending categorization, and budget alerts.",
-      "Interactive trend visualization and expenditure category breakdown charts.",
-      "Automated bank statement CSV import/export with intelligent expense grouping."
-    ],
-    technologies: ["Python", "Data Analytics", "CSV Processing", "Matplotlib", "Tkinter"],
-    github: "https://github.com/shubhammore5145/personal-finance-manager",
-    liveDemo: null,
-    isFeatured: false
   },
   {
     id: "cafe-booking",

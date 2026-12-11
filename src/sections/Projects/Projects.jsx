@@ -5,18 +5,11 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, useScroll, useTransform, useMotionValueEvent } from 'framer-motion';
 import { 
   FaSearch, 
-  FaTimes, 
-  FaBolt,
-  FaServer,
-  FaShieldAlt,
-  FaBroadcastTower,
-  FaArrowRight,
-  FaGithub
+  FaTimes
 } from 'react-icons/fa';
 import ProjectCard from '../../components/ProjectCard/ProjectCard';
 import ProjectModal from './ProjectModal';
-import Button from '../../components/Button/Button';
-import { projectsData, featuredProject, projectFilters } from '../../data/portfolioData';
+import { projectsData, projectFilters } from '../../data/portfolioData';
 import './Projects.css';
 
 // ── Tasteful, Editorial Studio Ambient Palettes (Apple / Linear Quality) ──
@@ -242,102 +235,6 @@ const Projects = () => {
               className="projects-horizontal-scroll-track"
               style={{ x }}
             >
-              {/* Flagship Showcase Card Slot (LifeLane) */}
-              {(!searchQuery && filter === 'ALL') && (
-                <div 
-                  className={`projects-flagship-card-slot ${activeCardIndex === 0 ? 'slot-focused' : ''}`}
-                  style={{ '--slot-glow': 'rgba(16, 185, 129, 0.35)' }}
-                >
-                  <div className="flagship-mini-banner glass-card">
-                    <div className="flagship-banner-header">
-                      <div className="flagship-badge">
-                        <FaBroadcastTower className="badge-icon" /> ★ FEATURED SYSTEM ARCHITECTURE
-                      </div>
-                      <span className="flagship-status-live">ESP32 • Real-Time Firebase Sync</span>
-                    </div>
-
-                    <div className="flagship-banner-body">
-                      <div className="flagship-visual">
-                        <img 
-                          src="/images/projects/lifelane.jpg" 
-                          alt="LifeLane Smart Corridor"
-                          className="flagship-img"
-                        />
-                        <div className="flagship-telemetry-overlay">
-                          <div className="flagship-telemetry-tag">
-                            <FaBolt className="bolt-icon" /> &lt; 50ms Signal Response
-                          </div>
-                          <div className="flagship-telemetry-tag">
-                            <FaServer className="server-icon" /> Automated Green Wave
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flagship-info">
-                        <h3 className="flagship-title">{featuredProject.title}</h3>
-                        <p className="flagship-subtitle">{featuredProject.subtitle}</p>
-                        <p className="flagship-desc">
-                          An automated emergency traffic management system engineered with ESP32 microcontrollers 
-                          and real-time cloud database synchronization. It dynamically senses approaching ambulances 
-                          using GPS coordinates to preemptively clear traffic intersections, drastically cutting emergency response times.
-                        </p>
-
-                        <div className="flagship-highlights-bar">
-                          <div className="hl-item">
-                            <FaBolt className="hl-icon" />
-                            <div>
-                              <div className="hl-val">Sub-50ms</div>
-                              <div className="hl-txt">Signal Delay</div>
-                            </div>
-                          </div>
-                          <div className="hl-item">
-                            <FaServer className="hl-icon" />
-                            <div>
-                              <div className="hl-val">Zero-Queue</div>
-                              <div className="hl-txt">Green Corridor</div>
-                            </div>
-                          </div>
-                          <div className="hl-item">
-                            <FaShieldAlt className="hl-icon" />
-                            <div>
-                              <div className="hl-val">Fail-Safe</div>
-                              <div className="hl-txt">Auto Recovery</div>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flagship-tech-list">
-                          {featuredProject.technologies.slice(0, 5).map(t => (
-                            <span key={t} className="flagship-tech-chip">{t}</span>
-                          ))}
-                        </div>
-
-                        <div className="flagship-actions">
-                          <Button 
-                            variant="primary" 
-                            onClick={() => openModal(featuredProject)} 
-                            className="clickable"
-                            iconRight={<FaArrowRight />}
-                          >
-                            Explore Full Case Study
-                          </Button>
-                          {featuredProject.github && (
-                            <a 
-                              href={featuredProject.github} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
-                              className="btn btn-outline clickable"
-                            >
-                              <FaGithub /> Source Code
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* All Individual Project Cards */}
               {filteredProjects.map((project, idx) => {
                 const isCardActive = idx === activeCardIndex;

@@ -11,7 +11,6 @@ import LoadingScreen from './components/LoadingScreen/LoadingScreen';
 import ScrollProgress from './components/ScrollProgress/ScrollProgress';
 import SmoothScroll from './components/SmoothScroll/SmoothScroll';
 import Home from './pages/Home';
-import AiChatWidget from './components/AiChatWidget/AiChatWidget';
 import { ThemeProvider } from './context/ThemeContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import './styles/global.css';
@@ -67,7 +66,6 @@ function App() {
               }
             />
           </Routes>
-          <AiChatWidget />
         </div>
       </Router>
     </ThemeProvider>

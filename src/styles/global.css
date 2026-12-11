@@ -23,7 +23,7 @@ a, button, input, textarea {
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   font-size: 16px;
 }
 
