@@ -771,6 +771,118 @@
   line-height: 1.35;
 }
 
+/* ── Wall Photo Inspection Drawer (Click Wall Photo to Look & Explore) ── */
+.nk-journey-hint-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(9, 20, 52, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 0.7rem;
+  font-weight: 600;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.nk-journey-inspect-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.nk-journey-inspect-card {
+  width: 100%;
+  max-width: 390px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(9, 20, 52, 0.12);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: 0 24px 48px -14px rgba(9, 20, 52, 0.34);
+  color: #091434;
+  pointer-events: auto;
+  animation: nkInspectIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nkInspectIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.nk-inspect-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nk-inspect-close {
+  border: none;
+  background: rgba(9, 20, 52, 0.08);
+  color: #091434;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.nk-inspect-close:hover {
+  background: rgba(9, 20, 52, 0.16);
+}
+
+.nk-inspect-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #091434;
+  line-height: 1.25;
+}
+
+.nk-inspect-caption {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #FF923E;
+}
+
+.nk-inspect-story {
+  margin: 0 0 10px;
+  font-size: 0.79rem;
+  color: #334155;
+  line-height: 1.48;
+}
+
+.nk-inspect-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nk-inspect-tag {
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(9, 20, 52, 0.06);
+  color: #091434;
+}
+
 .nk-journey-fallback-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -880,6 +992,21 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  .nk-journey-hint-pill {
+    display: none;
+  }
+  .nk-journey-inspect-backdrop {
+    padding: 10px;
+  }
+  .nk-journey-inspect-card {
+    max-width: none;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  .nk-inspect-story {
+    font-size: 0.72rem;
+    line-height: 1.38;
+  }
   .nk-journey-fallback-grid {
     grid-template-columns: 1fr;
   }
@@ -892,14 +1019,80 @@
   .nk-keyboard-anchor {
     height: 360px;
   }
-  .nk-modal-columns {
-    grid-template-columns: 1fr;
+  .nk-modal-backdrop {
+    padding: 10px;
+  }
+  .nk-modal-shell {
+    max-height: 90dvh;
+    border-radius: 16px;
   }
   .nk-modal-header {
-    padding: 14px 18px;
+    position: relative;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+  .nk-modal-title-group {
     flex-wrap: wrap;
+    gap: 6px;
+    padding-right: 36px;
+  }
+  .nk-modal-title {
+    font-size: 1.05rem;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.25;
+  }
+  .nk-modal-actions {
+    gap: 12px;
+    width: 100%;
+  }
+  .nk-modal-close-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
   }
   .nk-modal-body {
-    padding: 18px;
+    padding: 14px 16px 22px;
+  }
+  .nk-modal-docks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .nk-dock-group {
+    gap: 6px;
+  }
+  .nk-dock-bar {
+    height: 46px;
+    padding: 0 10px 6px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  .nk-dock-item {
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .nk-modal-divider {
+    margin-bottom: 14px;
+  }
+  .nk-modal-subtitle {
+    font-size: 0.9rem;
+  }
+  .nk-modal-desc {
+    font-size: 0.82rem;
+    line-height: 1.48;
+    margin-bottom: 14px;
+  }
+  .nk-modal-preview-img {
+    max-height: 195px;
+  }
+  .nk-modal-columns {
+    grid-template-columns: 1fr;
   }
 }

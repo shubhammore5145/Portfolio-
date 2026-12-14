@@ -690,26 +690,26 @@ export default function Keyboard3D({
         targetRotY = 0.32 + Math.sin(t * 0.7) * 0.18;
         targetRotZ = -0.08 + Math.cos(t * 0.9) * 0.04;
       } else if (mode === 'projects' && projectsRect) {
-        // Travel smoothly down along the outer right margin (or bottom-right badge on mobile) so cards stay clear
+        // Travel smoothly down along the outer right margin (or compact corner on mobile) so cards stay unobstructed
         const total = Math.max(1, projectsRect.height);
         const progress = Math.min(1, Math.max(0, -projectsRect.top / total));
 
-        targetPxX = isMobile ? vw * 0.84 : vw - Math.min(108, vw * 0.082);
-        targetPxY = isMobile ? vh * (0.78 + progress * 0.10) : vh * (0.28 + progress * 0.46);
-        targetScale = isMobile ? 0.24 : 0.34;
-        targetOpacity = isMobile ? 0.88 : 0.90;
+        targetPxX = isMobile ? vw * 0.87 : vw - Math.min(108, vw * 0.082);
+        targetPxY = isMobile ? vh * 0.12 : vh * (0.28 + progress * 0.46);
+        targetScale = isMobile ? 0.16 : 0.34;
+        targetOpacity = isMobile ? 0.72 : 0.90;
         // Graceful 3D flip/rotation while traveling down with scroll
         targetRotX = 0.22 + Math.sin(t * 1.1) * 0.08;
         targetRotY = 0.45 + progress * Math.PI * 1.35 + Math.sin(t * 0.7) * 0.15;
         targetRotZ = -0.12 + Math.cos(t * 0.9) * 0.05;
       } else if (mode === 'contact' && contactRect) {
-        // Frame in the clean upper-right space beside both Contact form & 3D character, rotating continuously
+        // Frame in the open header area above the Contact form on mobile, or beside form on desktop
         contactSpinYaw += dt * 0.56;
         if (isMobile) {
-          targetPxX = vw * 0.5;
-          targetPxY = vh * 0.85;
-          targetScale = 0.38;
-          targetOpacity = 0.48;
+          targetPxX = vw * 0.82;
+          targetPxY = Math.max(vh * 0.12, contactRect.top + 38);
+          targetScale = 0.24;
+          targetOpacity = 0.94;
         } else {
           targetPxX = vw * 0.82;
           targetPxY = vh * 0.36;
